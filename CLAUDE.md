@@ -110,11 +110,15 @@ OpenProject's Angular/Primer components render asynchronously.
 
 1. Reload the extension (see README).
 2. Open an OpenProject instance you're logged into, hard-refresh.
-3. Open the avatar dropdown — confirm "My page (custom)" is there and
-   styled identically to "My page".
+3. Open the avatar dropdown — confirm "Custom page" is there, with a
+   star-fill icon (distinct from "My page"'s person icon), styled
+   identically otherwise.
 4. Click it, confirm a new tab opens showing your name, pick a month with
-   known logged hours, click Genera, confirm the project/hours breakdown
-   matches what's in OpenProject's own time tracking.
+   known logged hours, click Genera, confirm the project/description/hours
+   breakdown matches what's in OpenProject's own time tracking and project
+   settings (description is fetched separately per project — see
+   `fetchProjectDescriptions()` in `report/report.js` — since time entries
+   only embed the project's name/href, not its description).
 5. If the button doesn't appear: open devtools console on the OpenProject
    tab and check for content-script errors, and confirm
    `document.querySelector('.op-app-header')` returns something (if not,

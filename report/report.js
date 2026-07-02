@@ -10,6 +10,7 @@
 
   var lastUsername = "";
   var lastTotals = null;
+  var lastDescriptions = null;
   var lastMonthLabel = "";
   var pyodideReadyPromise = null;
 
@@ -121,7 +122,40 @@
     return fetchPage(1);
   }
 
-  function renderReport(entries, monthLabel) {
+  // Time entries only embed the project's name/href, not its description -
+  // that needs a separate call per project. Fetched once per unique project
+  // found in the entries, in parallel, and cached by name for the report.
+  function fetchProjectDescriptions(entries) {
+    var hrefByName = {};
+    entries.forEach(function (entry) {
+      var projectLink = entry._links && entry._links.project;
+      if (projectLink && projectLink.href && projectLink.title && !(projectLink.title in hrefByName)) {
+        hrefByName[projectLink.title] = projectLink.href;
+      }
+    });
+
+    var names = Object.keys(hrefByName);
+    return Promise.all(
+      names.map(function (name) {
+        return fetch(apiUrl(hrefByName[name]), {
+          headers: { Accept: "application/json" },
+          credentials: "include"
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            var raw = data && data.description && data.description.raw;
+            return [name, (raw || "").trim()];
+          })
+          .catch(function () { return [name, ""]; });
+      })
+    ).then(function (pairs) {
+      var descriptions = {};
+      pairs.forEach(function (pair) { descriptions[pair[0]] = pair[1]; });
+      return descriptions;
+    });
+  }
+
+  function renderReport(entries, monthLabel, descriptions) {
     var totals = {};
     entries.forEach(function (entry) {
       var project = (entry._links && entry._links.project && entry._links.project.title) || "(senza progetto)";
@@ -129,6 +163,7 @@
     });
 
     lastTotals = totals;
+    lastDescriptions = descriptions || {};
     lastMonthLabel = monthLabel;
     document.getElementById("download-btn").disabled = false;
 
@@ -148,7 +183,7 @@
 
     var table = document.createElement("table");
     var thead = document.createElement("thead");
-    thead.innerHTML = "<tr><th>Progetto</th><th>Ore</th></tr>";
+    thead.innerHTML = "<tr><th>Progetto</th><th>Descrizione</th><th>Ore</th></tr>";
     table.appendChild(thead);
 
     var tbody = document.createElement("tbody");
@@ -157,17 +192,18 @@
       var row = document.createElement("tr");
       var hours = totals[name];
       grandTotal += hours;
-      row.innerHTML = "<td></td><td></td>";
+      row.innerHTML = "<td></td><td></td><td></td>";
       row.children[0].textContent = name;
-      row.children[1].textContent = formatHours(hours);
+      row.children[1].textContent = (lastDescriptions && lastDescriptions[name]) || "";
+      row.children[2].textContent = formatHours(hours);
       tbody.appendChild(row);
     });
 
     var totalRow = document.createElement("tr");
     totalRow.className = "total-row";
-    totalRow.innerHTML = "<td></td><td></td>";
+    totalRow.innerHTML = "<td></td><td></td><td></td>";
     totalRow.children[0].textContent = "Totale " + monthLabel;
-    totalRow.children[1].textContent = formatHours(grandTotal);
+    totalRow.children[2].textContent = formatHours(grandTotal);
     tbody.appendChild(totalRow);
 
     table.appendChild(tbody);
@@ -197,8 +233,11 @@
 
     fetchAllTimeEntries(filters)
       .then(function (entries) {
-        status.textContent = "";
-        renderReport(entries, monthLabel);
+        status.textContent = "Recupero descrizioni progetti...";
+        return fetchProjectDescriptions(entries).then(function (descriptions) {
+          status.textContent = "";
+          renderReport(entries, monthLabel, descriptions);
+        });
       })
       .catch(function (err) {
         status.className = "error";
@@ -242,7 +281,8 @@
             var payload = JSON.stringify({
               username: lastUsername,
               monthLabel: lastMonthLabel,
-              totals: lastTotals
+              totals: lastTotals,
+              descriptions: lastDescriptions || {}
             });
             try {
               return buildHtml(payload);

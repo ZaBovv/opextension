@@ -15,6 +15,7 @@ def build_html(payload_json: str) -> str:
     username = payload.get("username", "")
     month_label = payload.get("monthLabel", "")
     totals = payload.get("totals", {})
+    descriptions = payload.get("descriptions", {})
 
     def format_hours(value):
         return f"{round(value * 100) / 100:.2f}".replace(".", ",")
@@ -24,19 +25,22 @@ def build_html(payload_json: str) -> str:
     for project_name in sorted(totals.keys(), key=str.lower):
         hours = float(totals[project_name])
         grand_total += hours
+        description = descriptions.get(project_name, "") or ""
         rows.append(
-            "<tr><td>{name}</td><td>{hours}</td></tr>".format(
-                name=escape(project_name), hours=format_hours(hours)
+            "<tr><td>{name}</td><td>{description}</td><td>{hours}</td></tr>".format(
+                name=escape(project_name),
+                description=escape(description),
+                hours=format_hours(hours),
             )
         )
 
     if rows:
         table_rows = "\n".join(rows)
         total_row = (
-            '<tr class="total-row"><td>Totale {label}</td><td>{total}</td></tr>'
+            '<tr class="total-row"><td>Totale {label}</td><td></td><td>{total}</td></tr>'
         ).format(label=escape(month_label), total=format_hours(grand_total))
         body = f"""<table>
-<thead><tr><th>Progetto</th><th>Ore</th></tr></thead>
+<thead><tr><th>Progetto</th><th>Descrizione</th><th>Ore</th></tr></thead>
 <tbody>
 {table_rows}
 {total_row}
@@ -56,6 +60,7 @@ h1 {{ font-size:16px; }}
 table {{ border-collapse:collapse; margin-top:16px; }}
 th, td {{ border:1px solid #ccc; padding:6px 12px; text-align:left; }}
 th {{ background:#f5f5f5; }}
+td:nth-child(2) {{ max-width:420px; white-space:pre-wrap; word-break:break-word; }}
 tr.total-row td {{ font-weight:bold; border-top:2px solid #888; }}
 .meta {{ color:#666; font-size:12px; margin-top:24px; }}
 </style>

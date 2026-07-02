@@ -16,7 +16,15 @@
 
   var MARKER_ATTR = "data-op-report-ext-injected";
   var TARGET_HREF_SUFFIX = "/my/page";
-  var LABEL_SUFFIX = " (custom)";
+  var CUSTOM_LABEL = "Custom page";
+
+  // Octicon "star-fill" (16px) - visually distinct from the "My page"
+  // person icon it sits next to, and reads as "custom/special" page.
+  var CUSTOM_ICON_SVG =
+    '<svg aria-hidden="true" data-component="Octicon" height="16" viewBox="0 0 16 16" ' +
+    'version="1.1" width="16" data-view-component="true" class="octicon octicon-star-fill">' +
+    '<path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25"></path>' +
+    "</svg>";
 
   function reportUrl() {
     var base = chrome.runtime.getURL("report/report.html");
@@ -44,8 +52,12 @@
     newLink.setAttribute("rel", "noopener");
 
     var labelEl = newLink.querySelector(".ActionListItem-label") || newLink;
-    var currentText = (labelEl.textContent || "").trim();
-    labelEl.textContent = (currentText || "La mia pagina") + LABEL_SUFFIX;
+    labelEl.textContent = CUSTOM_LABEL;
+
+    var iconContainer = newLink.querySelector(".ActionListItem-visual");
+    if (iconContainer) {
+      iconContainer.innerHTML = CUSTOM_ICON_SVG;
+    }
 
     return { newLi: newLi, parentLi: parentLi };
   }
