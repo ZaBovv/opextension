@@ -1,6 +1,6 @@
 # OpenProject – My Page Report (browser extension)
 
-Adds a "My page (custom)" entry to OpenProject's user menu, on **any**
+Adds a "Custom page" entry to OpenProject's user menu, on **any**
 self-hosted OpenProject instance you're logged into — no server-side setup,
 no admin access to the OpenProject instance needed. This is the
 browser-extension counterpart of
@@ -17,40 +17,68 @@ Works in Chrome, Edge, and Firefox (Manifest V3).
    DOM fingerprint (`.op-app-header`), and does nothing at all if it's not
    there.
 2. On an OpenProject page, it finds the "My page" link(s) in the user menu
-   and clones a "My page (custom)" entry right next to them.
+   and clones a "Custom page" entry right next to them, with a distinct
+   star icon.
 3. Clicking it opens the extension's own report page in a new tab, which
    asks OpenProject's REST API (`/api/v3/time_entries`) for your logged
-   hours in a chosen month/year, grouped by project.
+   hours in a chosen month/year, grouped by project, along with each
+   project's description.
 
 No changes to OpenProject itself, no data leaves your browser except the
 normal authenticated requests to the OpenProject instance you're already
 logged into.
 
-## Installing (developer/unpacked mode)
+## Easy install
 
-This isn't published to any extension store — load it unpacked.
+Run `./package.sh` once (no network access needed, just the `zip` CLI) to
+build `dist/op-my-page-extension.zip` and `dist/op-my-page-extension.xpi` —
+the same contents packaged for each browser, so you don't have to point
+each browser at this raw source folder. Re-run it after pulling updates.
 
 ### Chrome / Edge
 
 1. Go to `chrome://extensions` (or `edge://extensions`).
 2. Enable **Developer mode** (top right toggle).
-3. Click **Load unpacked**, select this folder.
+3. Drag `dist/op-my-page-extension.zip` onto the page (or click
+   **Load unpacked** and select this folder directly — both work; the zip
+   just saves you Browse-ing into the repo).
 4. Visit any OpenProject instance you're logged into, open the avatar
-   dropdown top-right — "My page (custom)" should be there.
+   dropdown top-right — "Custom page" should be there.
 
 ### Firefox
 
-Firefox requires signed extensions for permanent installs, but supports
-loading unpacked ones temporarily (until the browser restarts):
-
 1. Go to `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on…**.
-3. Select `manifest.json` in this folder.
+3. Select `dist/op-my-page-extension.xpi` (one file, instead of navigating
+   into the folder for `manifest.json`).
 
-For a persistent Firefox install without going through the add-on store,
-package it as an unlisted/self-distributed signed `.xpi` via
-`web-ext sign` (requires a free Mozilla add-on developer account) — out of
-scope for local development.
+This is still a *temporary* install (gone on browser restart) — see below
+for why a permanent one needs a extra step that can't be scripted locally.
+
+## Can this be a double-click installer?
+
+Short answer: **not fully, for either browser** — this is a platform
+restriction, not something this repo can work around:
+
+- **Chrome/Edge** stopped allowing `.crx` files to be installed by
+  double-click or drag-and-drop outside their extension stores around
+  Chrome 33 (~2014), specifically to stop silent/malicious installs. With
+  Developer mode on you can still drag the `.zip` from `package.sh` onto
+  `chrome://extensions` (one click, see above) — that's as close as it
+  gets without publishing to the Chrome Web Store / Edge Add-ons store.
+- **Firefox** will only install an `.xpi` permanently (survives restart,
+  no "temporary add-on" banner) if it's **signed by Mozilla**. Signing
+  requires submitting it at
+  [addons.mozilla.org](https://addons.mozilla.org/developers/) (free
+  account, can stay unlisted/self-distributed) — a one-time step someone
+  with a Mozilla developer account has to do; it can't be produced by a
+  local script. Once you have that signed `.xpi`, *that* file genuinely is
+  double-click-installable in Firefox.
+
+If you want, the next step here would be registering a Mozilla add-on
+developer account and running `web-ext sign` (needs API credentials tied
+to that account) to get a real double-click-installable Firefox build —
+that's a one-time manual step outside what this repo can automate.
 
 ## Updating
 
