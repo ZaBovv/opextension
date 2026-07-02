@@ -340,13 +340,19 @@
     ]);
   }
 
-  // The sidebar's real "My page" entry (and our clone of it) both carry a
-  // "selected" class - the clone inherits it verbatim from cloneNode()
-  // since it's built while /my/page is the active page. Whichever one is
-  // actually being shown should be the one marked selected: real "My page"
-  // while showing OpenProject's own content, our clone (data-name=
-  // "custom_page", see content/inject.js) while showing this report.
+  // content/inject.js only clones the avatar-dropdown "My page" link, not
+  // the left sidebar's copy - so there's normally no sidebar clone to
+  // toggle "selected" onto. This only does anything if that changes in the
+  // future and a sidebar clone (data-name="custom_page") reappears;
+  // otherwise it's a no-op and the sidebar's real "My page" keeps whatever
+  // highlight state OpenProject itself gave it.
   function updateActiveMenuState() {
+    var hasSidebarClone = !!document.querySelector(
+      'li[data-name="custom_page"] a.my-page-menu-item'
+    );
+    if (!hasSidebarClone) {
+      return;
+    }
     document.querySelectorAll("a.my-page-menu-item").forEach(function (a) {
       var li = a.closest("li");
       var isCustomPageClone = !!(li && li.dataset && li.dataset.name === "custom_page");

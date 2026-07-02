@@ -137,11 +137,17 @@
         processedLinks.add(link);
         return;
       }
+      processedLinks.add(link);
+      if (!link.closest("dialog")) {
+        // Only the avatar-dropdown "My page" link lives inside a <dialog>
+        // (desktop and mobile variants). The left sidebar's copy doesn't -
+        // skip it, so "Custom page" only shows up in the dropdown.
+        return;
+      }
       var parentLi = link.closest("li");
       if (!parentLi) {
         return;
       }
-      processedLinks.add(link);
 
       var built = buildClone(link);
       if (built) {
@@ -154,14 +160,16 @@
   addButtons();
 
   // OpenProject's user menu is rendered async (Angular/Primer dialog), so
-  // keep watching until it shows up. Stop after a while on pages where it
-  // never appears, to avoid an indefinitely-running observer.
-  var stopAt = Date.now() + 60000;
+  // keep watching until it shows up. This used to auto-disconnect after
+  // 60s to avoid an indefinitely-running observer, but OpenProject
+  // sometimes swaps the header/sidebar DOM on internal navigation (e.g.
+  // "My page" -> "My time tracking") without a full page reload - our
+  // clone (and the content script's one-time addButtons() call) doesn't
+  // survive that swap, and once the observer had already timed out it
+  // never got re-added until a hard refresh. Keeping it running for the
+  // life of the page is cheap (addButtons() is a no-op once everything's
+  // already cloned) and fixes that.
   var observer = new MutationObserver(function () {
-    if (Date.now() > stopAt) {
-      observer.disconnect();
-      return;
-    }
     addButtons();
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
