@@ -8,6 +8,11 @@
 
   var ORIGIN = new URLSearchParams(window.location.search).get("origin");
 
+  var lastUsername = "";
+  var lastTotals = null;
+  var lastMonthLabel = "";
+  var pyodideReadyPromise = null;
+
   function apiUrl(path) {
     return ORIGIN + path;
   }
@@ -33,7 +38,8 @@
         return r.json();
       })
       .then(function (data) {
-        document.getElementById("username-output").textContent = data.name || data.login || "";
+        lastUsername = data.name || data.login || "";
+        document.getElementById("username-output").textContent = lastUsername;
       })
       .catch(function () {
         document.getElementById("username-output").textContent = "";
@@ -122,6 +128,10 @@
       totals[project] = (totals[project] || 0) + parseIsoHours(entry.hours);
     });
 
+    lastTotals = totals;
+    lastMonthLabel = monthLabel;
+    document.getElementById("download-btn").disabled = false;
+
     var projectNames = Object.keys(totals).sort(function (a, b) {
       return a.localeCompare(b);
     });
@@ -197,8 +207,75 @@
       });
   }
 
+  // Lazy-loads Pyodide (Python compiled to WebAssembly) from the files
+  // bundled inside the extension - no network access, no Python install
+  // on the machine. Loaded once and cached.
+  function getPyodide() {
+    if (!pyodideReadyPromise) {
+      pyodideReadyPromise = loadPyodide({ indexURL: chrome.runtime.getURL("pyodide/") });
+    }
+    return pyodideReadyPromise;
+  }
+
+  function downloadHtmlViaPython() {
+    var status = document.getElementById("download-status");
+    var downloadBtn = document.getElementById("download-btn");
+
+    if (!lastTotals) {
+      status.className = "error";
+      status.textContent = "Genera prima un report.";
+      return;
+    }
+
+    downloadBtn.disabled = true;
+    status.className = "";
+    status.textContent = "Avvio Python (Pyodide, primo avvio puo' richiedere qualche secondo)...";
+
+    getPyodide()
+      .then(function (pyodide) {
+        status.textContent = "Generazione HTML in Python...";
+        return fetch(chrome.runtime.getURL("report/generate_report.py"))
+          .then(function (r) { return r.text(); })
+          .then(function (code) {
+            pyodide.runPython(code);
+            var buildHtml = pyodide.globals.get("build_html");
+            var payload = JSON.stringify({
+              username: lastUsername,
+              monthLabel: lastMonthLabel,
+              totals: lastTotals
+            });
+            try {
+              return buildHtml(payload);
+            } finally {
+              buildHtml.destroy();
+            }
+          });
+      })
+      .then(function (html) {
+        var blob = new Blob([html], { type: "text/html" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        var safeLabel = (lastMonthLabel || "openproject-report").toLowerCase().replace(/\s+/g, "-");
+        a.href = url;
+        a.download = "report-" + safeLabel + ".html";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        status.textContent = "Download avviato.";
+      })
+      .catch(function (err) {
+        status.className = "error";
+        status.textContent = "Errore Python: " + err.message;
+      })
+      .finally(function () {
+        downloadBtn.disabled = false;
+      });
+  }
+
   requireOrigin();
   loadUser();
   populateSelectors();
   document.getElementById("generate-btn").addEventListener("click", generate);
+  document.getElementById("download-btn").addEventListener("click", downloadHtmlViaPython);
 })();

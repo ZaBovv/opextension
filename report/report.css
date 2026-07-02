@@ -7,3 +7,6 @@ th { background:#f5f5f5; }
 tr.total-row td { font-weight:bold; border-top:2px solid #888; }
 #report-status { margin-top:12px; color:#555; }
 #report-status.error { color:#b00; }
+#download-status { margin-top:4px; color:#555; font-size:13px; }
+#download-status.error { color:#b00; }
+button:disabled { opacity:0.5; cursor:default; }
