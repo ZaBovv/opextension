@@ -29,6 +29,20 @@ No changes to OpenProject itself, no data leaves your browser except the
 normal authenticated requests to the OpenProject instance you're already
 logged into.
 
+## Screenshots
+
+"Custom page" next to "My page" in the user menu:
+
+![Custom page entry in the user dropdown](screenshots/dropdown-custom-page.png)
+
+The report rendered in place, inside OpenProject's own page:
+
+![Report view](screenshots/report-view.png)
+
+Enable/disable the whole extension from the toolbar popup:
+
+![Enable/disable toggle popup](screenshots/popup-toggle.png)
+
 ## Easy install
 
 Run `./package.sh` once (no network access needed, just the `zip` CLI) to
