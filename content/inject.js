@@ -18,13 +18,45 @@
   var TARGET_HREF_SUFFIX = "/my/page";
   var CUSTOM_LABEL = "Custom page";
 
-  // Octicon "star-fill" (16px) - visually distinct from the "My page"
+  // Octicon "star-fill" path (16px) - visually distinct from the "My page"
   // person icon it sits next to, and reads as "custom/special" page.
-  var CUSTOM_ICON_SVG =
-    '<svg aria-hidden="true" data-component="Octicon" height="16" viewBox="0 0 16 16" ' +
-    'version="1.1" width="16" data-view-component="true" class="octicon octicon-star-fill">' +
-    '<path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25"></path>' +
-    "</svg>";
+  var CUSTOM_ICON_PATH =
+    "M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25";
+
+  // OpenProject's "My page" link shows up in (at least) two different menu
+  // structures with different markup - the avatar dropdown (Primer
+  // ActionListItem, icon wrapped in a ".ActionListItem-visual" span) and
+  // the left sidebar (a plain "octicon" <svg> directly inside the <a>,
+  // label in a nested ".ellipsis" span). Mutating whatever <svg class="octicon">
+  // is found in place (swap its class + path) instead of only handling one
+  // wrapper shape works for both, and preserves whatever spacing classes
+  // (mr-3, tmp-mr-3, ...) the original icon already had.
+  function applyCustomIcon(root) {
+    var svg = root.querySelector("svg.octicon");
+    if (!svg) {
+      return;
+    }
+    svg.setAttribute(
+      "class",
+      svg.getAttribute("class").replace(/\bocticon-\S+/, "octicon-star-fill")
+    );
+    var path = svg.querySelector("path");
+    if (path) {
+      path.setAttribute("d", CUSTOM_ICON_PATH);
+    }
+  }
+
+  // Same reasoning as applyCustomIcon: label lives in different places
+  // depending on which menu structure this clone came from. Setting
+  // textContent on the whole link (the fallback) would also wipe out the
+  // icon <svg>, so this list is ordered most-specific-first.
+  function applyCustomLabel(root) {
+    var labelEl =
+      root.querySelector(".ActionListItem-label") ||
+      root.querySelector(".ellipsis") ||
+      root;
+    labelEl.textContent = CUSTOM_LABEL;
+  }
 
   function buildClone(link) {
     var parentLi = link.closest("li");
@@ -39,6 +71,16 @@
     var newLi = parentLi.cloneNode(true);
     newLi.removeAttribute("id");
     newLi.setAttribute(MARKER_ATTR, "");
+    // The clone otherwise inherits whatever "this is the current page"
+    // state OpenProject server-rendered onto the original (e.g. the sidebar
+    // item's "selected" class, "data-name", "title=You are here: ..."),
+    // since we're cloning it while already on /my/page. That state belongs
+    // to "My page", not our clone - content/custom-page.js's render() is
+    // the single source of truth for which menu item should look active,
+    // and re-derives it from data-name="custom_page" each time it runs.
+    if (newLi.dataset) {
+      newLi.dataset.name = "custom_page";
+    }
 
     // Keep the original "My page" href as a plain-navigation fallback
     // (used if JS fails, or the user ctrl/cmd/middle-clicks to open in a
@@ -46,23 +88,30 @@
     // report in place instead, as a native-feeling page.
     var newLink = newLi.querySelector("a") || newLi;
     newLink.removeAttribute("id");
+    newLink.classList.remove("selected");
+    if (newLink.hasAttribute("title")) {
+      newLink.setAttribute("title", "Custom page");
+    }
     newLink.addEventListener("click", function (ev) {
       if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
         return;
       }
       ev.preventDefault();
+      // The avatar-dropdown version of this link lives inside a native
+      // <dialog>. A real navigation would unload the page and take the
+      // open dialog with it; since we stay on the same page instead, the
+      // dialog is left open unless we close it ourselves.
+      var dialog = newLink.closest("dialog");
+      if (dialog && typeof dialog.close === "function") {
+        dialog.close();
+      }
       if (window.__opCustomPage && window.__opCustomPage.render) {
         window.__opCustomPage.render();
       }
     });
 
-    var labelEl = newLink.querySelector(".ActionListItem-label") || newLink;
-    labelEl.textContent = CUSTOM_LABEL;
-
-    var iconContainer = newLink.querySelector(".ActionListItem-visual");
-    if (iconContainer) {
-      iconContainer.innerHTML = CUSTOM_ICON_SVG;
-    }
+    applyCustomLabel(newLink);
+    applyCustomIcon(newLink);
 
     return { newLi: newLi, parentLi: parentLi };
   }

@@ -340,11 +340,26 @@
     ]);
   }
 
+  // The sidebar's real "My page" entry (and our clone of it) both carry a
+  // "selected" class - the clone inherits it verbatim from cloneNode()
+  // since it's built while /my/page is the active page. Whichever one is
+  // actually being shown should be the one marked selected: real "My page"
+  // while showing OpenProject's own content, our clone (data-name=
+  // "custom_page", see content/inject.js) while showing this report.
+  function updateActiveMenuState() {
+    document.querySelectorAll("a.my-page-menu-item").forEach(function (a) {
+      var li = a.closest("li");
+      var isCustomPageClone = !!(li && li.dataset && li.dataset.name === "custom_page");
+      a.classList.toggle("selected", isCustomPageClone);
+    });
+  }
+
   function render() {
     var container = findContentContainer();
     if (!container) return;
 
     document.title = "Custom page | OpenProject";
+    updateActiveMenuState();
 
     container.innerHTML = "";
 
