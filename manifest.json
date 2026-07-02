@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "OpenProject – My Page Report",
+  "version": "1.0.0",
+  "description": "Adds a 'My page (custom)' entry to OpenProject's user menu that opens a monthly hours-by-project report, generated client-side from OpenProject's own REST API.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "op-my-page-report@local.dev",
+      "strict_min_version": "109.0"
+    }
+  },
+  "permissions": ["storage"],
+  "host_permissions": ["*://*/*"],
+  "content_scripts": [
+    {
+      "matches": ["*://*/*"],
+      "js": ["content/inject.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["report/report.html", "report/report.js", "report/report.css"],
+      "matches": ["*://*/*"]
+    }
+  ]
+}
