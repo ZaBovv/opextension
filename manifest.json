@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "OpenProject – My Page Report",
   "version": "1.0.0",
-  "description": "Adds a 'My page (custom)' entry to OpenProject's user menu that opens a monthly hours-by-project report, generated client-side from OpenProject's own REST API.",
+  "description": "Adds a 'Custom page' entry to OpenProject's user menu that renders a monthly hours-by-project report in place, as a native-looking page, generated client-side from OpenProject's own REST API.",
   "browser_specific_settings": {
     "gecko": {
       "id": "op-my-page-report@local.dev",
@@ -17,14 +17,20 @@
   "content_scripts": [
     {
       "matches": ["*://*/*"],
-      "js": ["content/inject.js"],
+      "js": ["content/custom-page.js", "content/inject.js"],
+      "css": ["content/custom-page.css"],
       "run_at": "document_idle",
       "all_frames": false
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["report/report.html", "report/report.js", "report/report.css"],
+      "resources": [
+        "report/report.html", "report/report.js", "report/report.css",
+        "report/generate_report.py",
+        "report/pyodide-worker.html", "report/pyodide-worker.js",
+        "pyodide/*"
+      ],
       "matches": ["*://*/*"]
     }
   ]

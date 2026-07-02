@@ -1,5 +1,11 @@
 # op-my-page-extension
 
+Before adding any UI to this extension, read
+[`OPENPROJECT_CSS_CLASSES.md`](./OPENPROJECT_CSS_CLASSES.md) first and reuse
+those classes (`PageHeader`, `generic-table`, `Button`, etc.) instead of
+inventing new styles — that's what keeps injected content looking like a
+native OpenProject page instead of an obvious extension overlay.
+
 Browser extension (Manifest V3, Chrome/Edge/Firefox) that adds a hours-by-
 project report to OpenProject's "My page" menu — client-side only, no
 server/cluster component. Sibling of `../op-custom-inject`, which does the
@@ -9,34 +15,47 @@ anything here.
 ## Architecture
 
 ```
-manifest.json          MV3 manifest — content script + web_accessible_resources
-content/inject.js       runs on every page, detects OpenProject, clones the menu item
-report/report.html      the report page (opened as an extension page in a new tab)
-report/report.js        fetch logic — talks to the OpenProject REST API
+manifest.json             MV3 manifest — content scripts + web_accessible_resources
+content/inject.js          runs on every page, detects OpenProject, clones the menu item
+content/custom-page.js     renders the report IN PLACE inside OpenProject's own DOM
+content/custom-page.css    styling for the injected report body
+report/pyodide-worker.html hidden iframe: runs Pyodide for the HTML-download feature
+report/pyodide-worker.js
+report/generate_report.py  Python (runs under Pyodide) that builds the downloadable HTML
+report/report.html         legacy standalone extension-page version (no longer linked
+report/report.js           from the menu - kept for reference/manual use only)
 report/report.css
 ```
 
-No background script/service worker — not needed, the content script does
-detection + DOM injection directly, and the report page does its own
-fetching when opened.
+No background script/service worker — not needed.
 
-## Key difference from the server-side version: the origin problem
+## The menu item renders as a native OpenProject page, not a new tab
 
-`op-custom-inject`'s `hello.html` is served *by* the OpenProject instance
-itself (same-origin), so a relative `fetch("/api/v3/...")` with
-`credentials: "same-origin"` just works.
+Earlier versions of this extension opened `report/report.html` as a
+separate `chrome-extension://…` page in a new tab. The current version
+instead intercepts the click and re-renders OpenProject's own content area
+in place (`content/custom-page.js`'s `render()`), reusing OpenProject's own
+CSS classes (Primer `PageHeader`/`Button`, the classic `generic-table`) so
+it looks and feels like a real OpenProject page — same tab, same
+header/sidebar, matching title bar and table styling. See
+`findContentContainer()` for the target container (`#content-body`) and
+`render()` for how the PageHeader/toolbar/table are built.
 
-This extension's `report.html` is **not** served by OpenProject — it's a
-`chrome-extension://<id>/report/report.html` (or `moz-extension://…`) page.
-A relative fetch from there would hit the extension's own origin, not
-OpenProject's. So:
+This only works because "My page" (and the other classic Rails-rendered
+sections of OpenProject - Administration, etc.) do full page
+navigations rather than client-side routing: clicking any *other* real
+sidebar link just navigates away normally, which wipes the injected
+content along with everything else. Only the Angular work-packages module
+is an actual SPA - this technique would need rethinking if the target were
+inside that module instead.
 
-- `content/inject.js` passes the OpenProject origin as a query param when
-  it builds the link: `report.html?origin=<encodeURIComponent(location.origin)>`.
-- `report/report.js` reads that param and builds **absolute** URLs
-  (`ORIGIN + "/api/v3/..."`).
-- Fetches use `credentials: "include"` (not `"same-origin"` — the request
-  genuinely is cross-origin from the extension page's point of view).
+Because it now runs as a content script *in OpenProject's own page*, not an
+extension page, `report/report.js`'s "origin" workaround doesn't apply
+here: `content/custom-page.js` uses plain relative fetches
+(`fetch("/api/v3/...")`) with `credentials: "same-origin"`, since the
+request is genuinely same-origin from this context. (`report/report.js`
+still uses the absolute-URL/`credentials: "include"` approach, since it's
+still reachable as a standalone extension page - see below.)
 
 ## Gotcha: Firefox silently upgrades http:// fetches to https://
 
@@ -59,7 +78,7 @@ thing to check. Do **not** "fix" this by telling the user to disable
 HTTPS-Only Mode or any other browser-wide security setting — that's the
 wrong layer; the fix belongs in the extension's own declared CSP.
 
-## Why the cross-origin fetch isn't blocked by CORS
+## Why the cross-origin fetch isn't blocked by CORS (report.js / legacy path only)
 
 This relies on a specific, well-documented browser extension behavior: a
 request made **from an extension's own page or background context** (not
@@ -71,8 +90,52 @@ CORS restrictions, and cookies for that origin are sent with
 `host_permissions: ["*://*/*"]` and the fetches happen in `report.js`
 (an extension page), not in `content/inject.js` (a content script).
 
-If you ever move this fetch logic into the content script instead of the
-report page, it will break — content scripts don't get the CORS bypass.
+`content/custom-page.js` doesn't need any of this: its fetches are
+same-origin (it runs as a content script on the OpenProject page itself),
+so plain `credentials: "same-origin"` is correct there and CORS never
+enters into it.
+
+## Gotcha: Pyodide (eval) is blocked by the *host page's* CSP in a content script
+
+The HTML-download button needs Pyodide, which needs `eval()`/WebAssembly
+instantiation. The first implementation tried loading `pyodide.js` directly
+into the content script's isolated world via `fetch()` + indirect `eval()`,
+on the assumption that isolated-world code is exempt from the host page's
+CSP. That assumption is wrong, at least in Firefox: OpenProject's own CSP
+disallows `unsafe-eval`, and the content script's `eval()` call failed with
+`EvalError: call to eval() blocked by CSP` - the host page's CSP does
+reach into content-script eval calls there.
+
+Fixed by moving Pyodide back into an **extension-page context**, where our
+own declared `content_security_policy.extension_pages` (which allows
+`'wasm-unsafe-eval'`) applies instead: `report/pyodide-worker.html` is
+loaded as a hidden (`display:none`) `<iframe>` appended to the OpenProject
+page's `<html>` by `content/custom-page.js`, and the two sides talk over
+`postMessage` (see `getPyodideBridge()`/`buildHtmlViaPyodide()` in
+`content/custom-page.js`, and `report/pyodide-worker.js`). If you see this
+CSP error again after touching the download feature, the fix belongs in
+keeping Pyodide inside an extension-page/iframe context, not in loosening
+any CSP or the host page's settings.
+
+## Gotcha: menu-item dedup broke when the clone kept the original's href
+
+The clone used to get its own distinct `href` (pointing at
+`report/report.html`), so it never matched the
+`a[href$="/my/page"]` selector on a later `addButtons()` pass. Once the
+clone started keeping the *original* "My page" href as a plain-navigation
+fallback (see below), it started matching that same selector itself -
+and since dedup was keyed off a per-pass array `index` (`"already inserted
+at index N"`), and `index` shifts every time more clones exist, the check
+stopped lining up and each `MutationObserver` tick cloned the clones,
+producing runaway "Custom page", "Custom page", "Custom page", ... entries
+within seconds.
+
+Fixed by keying dedup off a `WeakSet` of already-seen *link elements*
+(stable identity, not a positional index) and by skipping any link that is
+itself inside an already-injected clone (`link.closest("[" + MARKER_ATTR +
+"]")`) - see `addButtons()` in `content/inject.js`. If you ever change how
+clones are matched/selected again, re-check this dedup logic specifically;
+it's easy to reintroduce.
 
 ## Detection: why `.op-app-header` and not a URL allowlist
 
@@ -110,25 +173,32 @@ OpenProject's Angular/Primer components render asynchronously.
 
 1. Reload the extension (see README).
 2. Open an OpenProject instance you're logged into, hard-refresh.
-3. Open the avatar dropdown — confirm "Custom page" is there, with a
-   star-fill icon (distinct from "My page"'s person icon), styled
-   identically otherwise.
-4. Click it, confirm a new tab opens showing your name, pick a month with
-   known logged hours, click Genera, confirm the project/description/hours
-   breakdown matches what's in OpenProject's own time tracking and project
-   settings (description is fetched separately per project — see
-   `fetchProjectDescriptions()` in `report/report.js` — since time entries
-   only embed the project's name/href, not its description).
-5. If the button doesn't appear: open devtools console on the OpenProject
-   tab and check for content-script errors, and confirm
+3. Open the avatar dropdown *and* check the left sidebar — confirm exactly
+   ONE "Custom page" entry appears in each (a star-fill icon, distinct from
+   "My page"'s person icon). If you see it duplicating itself repeatedly
+   within a few seconds, the dedup logic broke - see the "menu-item dedup"
+   gotcha above.
+4. Click it (a real click, not just calling `.render()` from the console -
+   see the coordinate-scaling gotcha in the outer project if driving this
+   with a screenshot-based tool). Confirm: the tab title changes to
+   "Custom page | OpenProject", the URL bar stays on `/my/page` (unchanged
+   by design), and the content area shows a native-looking page header
+   ("Custom page") instead of opening a new tab.
+5. Pick a month with known logged hours, click "Genera", confirm the
+   project/description/hours breakdown (rendered as a native
+   `generic-table`) matches what's in OpenProject's own time tracking and
+   project settings (description is fetched separately per project - see
+   `fetchProjectDescriptions()` in `content/custom-page.js` - since time
+   entries only embed the project's name/href, not its description).
+6. Click "Scarica HTML (Python)", confirm a file downloads and its content
+   matches the on-page table (see the Pyodide/CSP gotcha above if this
+   errors instead).
+7. Click the real "My page" link afterward and confirm it navigates away
+   cleanly with no leftover "Custom page" content.
+8. If the button doesn't appear at all: open devtools console on the
+   OpenProject tab and check for content-script errors, and confirm
    `document.querySelector('.op-app-header')` returns something (if not,
    detection needs updating for that OpenProject version/theme).
-6. If the report page loads but fetches fail: check the `origin` query
-   param in its URL bar is correct, and that `host_permissions` in
-   `manifest.json` actually covers that origin (it's `*://*/*`, so this
-   should never be the issue — more likely you're not logged into
-   OpenProject in that browser profile, or third-party cookie blocking is
-   interfering with the extension-page fetch).
 
 ## Packaging for real distribution
 

@@ -19,10 +19,11 @@ Works in Chrome, Edge, and Firefox (Manifest V3).
 2. On an OpenProject page, it finds the "My page" link(s) in the user menu
    and clones a "Custom page" entry right next to them, with a distinct
    star icon.
-3. Clicking it opens the extension's own report page in a new tab, which
-   asks OpenProject's REST API (`/api/v3/time_entries`) for your logged
-   hours in a chosen month/year, grouped by project, along with each
-   project's description.
+3. Clicking it renders the report **in place**, inside OpenProject's own
+   page (same tab, same header/sidebar, OpenProject's own page-header and
+   table styling) — not a separate tab. It asks OpenProject's REST API
+   (`/api/v3/time_entries`) for your logged hours in a chosen month/year,
+   grouped by project, along with each project's description.
 
 No changes to OpenProject itself, no data leaves your browser except the
 normal authenticated requests to the OpenProject instance you're already

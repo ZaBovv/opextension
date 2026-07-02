@@ -26,12 +26,7 @@
     '<path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25"></path>' +
     "</svg>";
 
-  function reportUrl() {
-    var base = chrome.runtime.getURL("report/report.html");
-    return base + "?origin=" + encodeURIComponent(window.location.origin);
-  }
-
-  function buildClone(link, index) {
+  function buildClone(link) {
     var parentLi = link.closest("li");
     if (!parentLi || !parentLi.parentNode) {
       return null;
@@ -43,13 +38,23 @@
     // technically in the DOM.
     var newLi = parentLi.cloneNode(true);
     newLi.removeAttribute("id");
-    newLi.setAttribute(MARKER_ATTR, String(index));
+    newLi.setAttribute(MARKER_ATTR, "");
 
+    // Keep the original "My page" href as a plain-navigation fallback
+    // (used if JS fails, or the user ctrl/cmd/middle-clicks to open in a
+    // new tab) - the normal left-click is intercepted below to render the
+    // report in place instead, as a native-feeling page.
     var newLink = newLi.querySelector("a") || newLi;
     newLink.removeAttribute("id");
-    newLink.setAttribute("href", reportUrl());
-    newLink.setAttribute("target", "_blank");
-    newLink.setAttribute("rel", "noopener");
+    newLink.addEventListener("click", function (ev) {
+      if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+        return;
+      }
+      ev.preventDefault();
+      if (window.__opCustomPage && window.__opCustomPage.render) {
+        window.__opCustomPage.render();
+      }
+    });
 
     var labelEl = newLink.querySelector(".ActionListItem-label") || newLink;
     labelEl.textContent = CUSTOM_LABEL;
@@ -62,21 +67,34 @@
     return { newLi: newLi, parentLi: parentLi };
   }
 
+  // Tracks original "My page" links already handled, across MutationObserver
+  // passes. Keying dedup off an array index (as before) broke once the
+  // clone kept the same href as the original: the clone matched the
+  // selector too, index assignments shifted between passes as more clones
+  // appeared, and the "already inserted at index N" check stopped lining
+  // up - producing runaway clone-of-a-clone duplication. A WeakSet keyed on
+  // the actual link element, plus skipping anything already inside a clone
+  // (closest(MARKER_ATTR)), is stable regardless of how many clones exist.
+  var processedLinks = new WeakSet();
+
   function addButtons() {
     var links = document.querySelectorAll('a[href$="' + TARGET_HREF_SUFFIX + '"]');
-    links.forEach(function (link, index) {
+    links.forEach(function (link) {
+      if (processedLinks.has(link)) {
+        return;
+      }
+      if (link.closest("[" + MARKER_ATTR + "]")) {
+        // This is (inside) a clone we already made, not an original link.
+        processedLinks.add(link);
+        return;
+      }
       var parentLi = link.closest("li");
       if (!parentLi) {
         return;
       }
-      var already = parentLi.parentNode
-        ? parentLi.parentNode.querySelector("[" + MARKER_ATTR + '="' + index + '"]')
-        : null;
-      if (already) {
-        return;
-      }
+      processedLinks.add(link);
 
-      var built = buildClone(link, index);
+      var built = buildClone(link);
       if (built) {
         built.parentLi.parentNode.insertBefore(built.newLi, built.parentLi.nextSibling);
       }
