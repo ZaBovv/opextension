@@ -139,7 +139,7 @@ fallback (see below), it started matching that same selector itself -
 and since dedup was keyed off a per-pass array `index` (`"already inserted
 at index N"`), and `index` shifts every time more clones exist, the check
 stopped lining up and each `MutationObserver` tick cloned the clones,
-producing runaway "Custom page", "Custom page", "Custom page", ... entries
+producing runaway "Report mensile", "Report mensile", "Report mensile", ... entries
 within seconds.
 
 Fixed by keying dedup off a `WeakSet` of already-seen *link elements*
@@ -186,16 +186,16 @@ OpenProject's Angular/Primer components render asynchronously.
 1. Reload the extension (see README).
 2. Open an OpenProject instance you're logged into, hard-refresh.
 3. Open the avatar dropdown *and* check the left sidebar — confirm exactly
-   ONE "Custom page" entry appears in each (a star-fill icon, distinct from
+   ONE "Report mensile" entry appears in each (a star-fill icon, distinct from
    "My page"'s person icon). If you see it duplicating itself repeatedly
    within a few seconds, the dedup logic broke - see the "menu-item dedup"
    gotcha above.
 4. Click it (a real click, not just calling `.render()` from the console -
    see the coordinate-scaling gotcha in the outer project if driving this
    with a screenshot-based tool). Confirm: the tab title changes to
-   "Custom page | OpenProject", the URL bar stays on `/my/page` (unchanged
+   "Report mensile | OpenProject", the URL bar stays on `/my/page` (unchanged
    by design), and the content area shows a native-looking page header
-   ("Custom page") instead of opening a new tab.
+   ("Report mensile") instead of opening a new tab.
 5. Pick a month with known logged hours, click "Genera", confirm the
    project/description/hours breakdown (rendered as a native
    `generic-table`) matches what's in OpenProject's own time tracking and
@@ -206,7 +206,7 @@ OpenProject's Angular/Primer components render asynchronously.
    matches the on-page table (see the Pyodide/CSP gotcha above if this
    errors instead).
 7. Click the real "My page" link afterward and confirm it navigates away
-   cleanly with no leftover "Custom page" content.
+   cleanly with no leftover "Report mensile" content.
 8. If the button doesn't appear at all: open devtools console on the
    OpenProject tab and check for content-script errors, and confirm
    `document.querySelector('.op-app-header')` returns something (if not,

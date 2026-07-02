@@ -22,7 +22,7 @@
 
   var MARKER_ATTR = "data-op-report-ext-injected";
   var TARGET_HREF_SUFFIX = "/my/page";
-  var CUSTOM_LABEL = "Custom page";
+  var CUSTOM_LABEL = "Report mensile";
 
   // Octicon "star-fill" path (16px) - visually distinct from the "My page"
   // person icon it sits next to, and reads as "custom/special" page.
@@ -98,7 +98,7 @@
     newLink.removeAttribute("id");
     newLink.classList.remove("selected");
     if (newLink.hasAttribute("title")) {
-      newLink.setAttribute("title", "Custom page");
+      newLink.setAttribute("title", CUSTOM_LABEL);
     }
     newLink.addEventListener("click", function (ev) {
       if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
@@ -149,7 +149,7 @@
       if (!link.closest("dialog")) {
         // Only the avatar-dropdown "My page" link lives inside a <dialog>
         // (desktop and mobile variants). The left sidebar's copy doesn't -
-        // skip it, so "Custom page" only shows up in the dropdown.
+        // skip it, so the cloned entry only shows up in the dropdown.
         return;
       }
       var parentLi = link.closest("li");

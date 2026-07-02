@@ -364,14 +364,14 @@
     var container = findContentContainer();
     if (!container) return;
 
-    document.title = "Custom page | OpenProject";
+    document.title = "Report mensile | OpenProject";
     updateActiveMenuState();
 
     container.innerHTML = "";
 
     container.appendChild(el("div", { class: "PageHeader PageHeader--noBreadcrumb" }, [
       el("div", { class: "PageHeader-titleBar" }, [
-        el("h2", { class: "PageHeader-title PageHeader-title--medium", text: "Custom page" })
+        el("h2", { class: "PageHeader-title PageHeader-title--medium", text: "Report mensile" })
       ])
     ]));
 

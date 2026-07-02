@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "OpenProject – My Page Report",
-  "version": "1.0.0",
-  "description": "Adds a 'Custom page' entry to OpenProject's user menu that renders a monthly hours-by-project report in place, as a native-looking page, generated client-side from OpenProject's own REST API.",
+  "version": "1.1.0",
+  "description": "Adds a 'Report mensile' entry to OpenProject's user menu that renders a monthly hours-by-project report in place, as a native-looking page, generated client-side from OpenProject's own REST API.",
   "browser_specific_settings": {
     "gecko": {
       "id": "op-my-page-report@local.dev",
@@ -22,7 +22,7 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "OpenProject Custom Page Report",
+    "default_title": "OpenProject Report mensile",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

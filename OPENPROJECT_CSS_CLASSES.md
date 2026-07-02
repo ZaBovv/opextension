@@ -13,7 +13,7 @@ the same way (see "How to find more" at the bottom) and add it here.
 ## Page title / header — Primer `PageHeader`
 
 Used for the big page title at the top of the content area (e.g. "My page",
-"Users", "Custom page").
+"Users", "Report mensile").
 
 ```html
 <div class="PageHeader PageHeader--noBreadcrumb">
@@ -86,7 +86,7 @@ sortable headers etc. — skip all of that unless you actually need sorting.)
 ## Menu items — Primer `ActionListItem` (avatar dropdown / sidebar nav)
 
 This is what `content/inject.js` clones (not hand-built) for the injected
-"Custom page" menu entry:
+"Report mensile" menu entry:
 
 ```html
 <li data-view-component="true" class="ActionListItem">
@@ -109,7 +109,7 @@ label/icon/href, as `buildClone()` in `content/inject.js` does.
 
 OpenProject bundles GitHub's Octicons. Pattern: `class="octicon
 octicon-<name>"` on an inline `<svg>`, e.g. `octicon-person` (My page),
-`octicon-star-fill` (used for our "Custom page" icon), `octicon-plus`,
+`octicon-star-fill` (used for our "Report mensile" icon), `octicon-plus`,
 `octicon-arrow-left`. If you need a new icon, either copy an existing one
 already used elsewhere in OpenProject's DOM (view-source it), or use any
 Octicon SVG path — they all share the same `viewBox="0 0 16 16"` /

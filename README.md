@@ -1,6 +1,6 @@
 # OpenProject – My Page Report (browser extension)
 
-Adds a "Custom page" entry to OpenProject's user menu, on **any**
+Adds a "Report mensile" entry to OpenProject's user menu, on **any**
 self-hosted OpenProject instance you're logged into — no server-side setup,
 no admin access to the OpenProject instance needed. This is the
 browser-extension counterpart of
@@ -17,7 +17,7 @@ Works in Chrome, Edge, and Firefox (Manifest V3).
    DOM fingerprint (`.op-app-header`), and does nothing at all if it's not
    there.
 2. On an OpenProject page, it finds the "My page" link(s) in the user menu
-   and clones a "Custom page" entry right next to them, with a distinct
+   and clones a "Report mensile" entry right next to them, with a distinct
    star icon.
 3. Clicking it renders the report **in place**, inside OpenProject's own
    page (same tab, same header/sidebar, OpenProject's own page-header and
@@ -31,9 +31,9 @@ logged into.
 
 ## Screenshots
 
-"Custom page" next to "My page" in the user menu:
+"Report mensile" next to "My page" in the user menu:
 
-![Custom page entry in the user dropdown](screenshots/dropdown-custom-page.png)
+![Report mensile entry in the user dropdown](screenshots/dropdown-custom-page.png)
 
 The report rendered in place, inside OpenProject's own page:
 
@@ -58,7 +58,7 @@ each browser at this raw source folder. Re-run it after pulling updates.
    **Load unpacked** and select this folder directly — both work; the zip
    just saves you Browse-ing into the repo).
 4. Visit any OpenProject instance you're logged into, open the avatar
-   dropdown top-right — "Custom page" should be there.
+   dropdown top-right — "Report mensile" should be there.
 
 ### Firefox
 
