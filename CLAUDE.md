@@ -15,28 +15,42 @@ anything here.
 ## Architecture
 
 ```
-manifest.json             MV3 manifest — content scripts + web_accessible_resources
-content/inject.js          runs on every page, detects OpenProject, clones the menu item
-content/custom-page.js     renders the report IN PLACE inside OpenProject's own DOM
-content/custom-page.css    styling for the injected report body
-report/pyodide-worker.html hidden iframe: runs Pyodide for the HTML-download feature
+manifest.json               MV3 manifest — content scripts + web_accessible_resources
+content/enabled-gate.js     resolves the popup's on/off toggle from chrome.storage.local
+content/inject.js           runs on every page, detects OpenProject, clones the menu item
+content/custom-page.js      renders the report IN PLACE inside OpenProject's own DOM
+content/custom-page.css     styling for the injected report body
+popup/popup.html            browser-action popup: on/off toggle for the whole extension
+popup/popup.js
+popup/popup.css
+icons/icon{16,32,48,128}.png
+report/pyodide-worker.html  hidden iframe: runs Pyodide for the HTML-download feature
 report/pyodide-worker.js
-report/generate_report.py  Python (runs under Pyodide) that builds the downloadable HTML
-report/report.html         legacy standalone extension-page version (no longer linked
-report/report.js           from the menu - kept for reference/manual use only)
-report/report.css
+report/generate_report.py   Python (runs under Pyodide) that builds the downloadable HTML
 ```
 
 No background script/service worker — not needed.
 
+## Enable/disable toggle
+
+`popup/popup.js` reads/writes `chrome.storage.local`'s `enabled` key
+(default `true`). `content/enabled-gate.js` is loaded first (see
+`manifest.json`'s `content_scripts` order) and exposes
+`window.__opExtEnabledPromise`, which `content/inject.js` and
+`content/custom-page.js` both await before doing anything. Flipping the
+toggle takes effect on the next page load/refresh of the OpenProject tab,
+not live — simpler than unwinding already-injected DOM changes on the fly,
+and matches how a normal "reload the extension" change behaves anyway.
+
 ## The menu item renders as a native OpenProject page, not a new tab
 
-Earlier versions of this extension opened `report/report.html` as a
-separate `chrome-extension://…` page in a new tab. The current version
-instead intercepts the click and re-renders OpenProject's own content area
-in place (`content/custom-page.js`'s `render()`), reusing OpenProject's own
-CSS classes (Primer `PageHeader`/`Button`, the classic `generic-table`) so
-it looks and feels like a real OpenProject page — same tab, same
+Earlier versions of this extension opened a standalone `report.html` as a
+separate `chrome-extension://…` page in a new tab (that page has since been
+deleted — nothing links to it anymore). The current version instead
+intercepts the click and re-renders OpenProject's own content area in place
+(`content/custom-page.js`'s `render()`), reusing OpenProject's own CSS
+classes (Primer `PageHeader`/`Button`, the classic `generic-table`) so it
+looks and feels like a real OpenProject page — same tab, same
 header/sidebar, matching title bar and table styling. See
 `findContentContainer()` for the target container (`#content-body`) and
 `render()` for how the PageHeader/toolbar/table are built.
@@ -49,19 +63,19 @@ content along with everything else. Only the Angular work-packages module
 is an actual SPA - this technique would need rethinking if the target were
 inside that module instead.
 
-Because it now runs as a content script *in OpenProject's own page*, not an
-extension page, `report/report.js`'s "origin" workaround doesn't apply
-here: `content/custom-page.js` uses plain relative fetches
+Because it runs as a content script *in OpenProject's own page*, not an
+extension page, `content/custom-page.js` uses plain relative fetches
 (`fetch("/api/v3/...")`) with `credentials: "same-origin"`, since the
-request is genuinely same-origin from this context. (`report/report.js`
-still uses the absolute-URL/`credentials: "include"` approach, since it's
-still reachable as a standalone extension page - see below.)
+request is genuinely same-origin from this context — no cross-origin/CORS
+workaround needed (that only mattered for the old standalone `report.html`
+page, which is why it's gone; see the `host_permissions` note below).
 
 ## Gotcha: Firefox silently upgrades http:// fetches to https://
 
 If your OpenProject instance is plain HTTP (no TLS — common for internal/LAN
-deployments), fetches from `report.js` will fail silently with Firefox's
-default extension-page CSP: the console shows
+deployments), fetches made from an **extension-page context**
+(`report/pyodide-worker.js`, `popup/popup.js`) will fail silently with
+Firefox's default extension-page CSP: the console shows
 `Content-Security-Policy: Upgrading insecure request '...' to use 'https'`,
 the request goes to a port that isn't listening, and the page just never
 loads the username or any data. This is **not** the browser's global
@@ -78,22 +92,20 @@ thing to check. Do **not** "fix" this by telling the user to disable
 HTTPS-Only Mode or any other browser-wide security setting — that's the
 wrong layer; the fix belongs in the extension's own declared CSP.
 
-## Why the cross-origin fetch isn't blocked by CORS (report.js / legacy path only)
+## `host_permissions: ["*://*/*"]` is currently unused — don't remove blind
 
-This relies on a specific, well-documented browser extension behavior: a
-request made **from an extension's own page or background context** (not
-from a content script injected into a web page — content scripts run in
-the page's security context and are bound by the page's normal CORS rules)
-to a URL covered by the extension's `host_permissions` bypasses the usual
-CORS restrictions, and cookies for that origin are sent with
-`credentials: "include"`. That's why `manifest.json` requests
-`host_permissions: ["*://*/*"]` and the fetches happen in `report.js`
-(an extension page), not in `content/inject.js` (a content script).
-
-`content/custom-page.js` doesn't need any of this: its fetches are
-same-origin (it runs as a content script on the OpenProject page itself),
-so plain `credentials: "same-origin"` is correct there and CORS never
-enters into it.
+This was needed by the old standalone `report.html`/`report.js` (deleted —
+see above): a request made **from an extension's own page or background
+context** (not a content script, which runs in the page's security context
+and is bound by the page's normal CORS rules) to a URL covered by
+`host_permissions` bypasses CORS and sends cookies with `credentials:
+"include"`. Nothing in the current codebase relies on that anymore —
+`content/custom-page.js`'s fetches are same-origin content-script fetches,
+and `report/pyodide-worker.js` only fetches its own extension-bundled
+`generate_report.py`. It's a candidate for removal (tightens the
+"read/change data on all websites" install prompt), but do that as its own
+tested change, not blindly — double check nothing else starts depending on
+it first.
 
 ## Gotcha: Pyodide (eval) is blocked by the *host page's* CSP in a content script
 
@@ -202,13 +214,18 @@ OpenProject's Angular/Primer components render asynchronously.
 
 ## Packaging for real distribution
 
-Not done here — this repo is set up for unpacked/developer-mode loading
-only. To actually ship this:
+`package.sh` zips `manifest.json content report pyodide` into
+`dist/op-my-page-extension.{zip,xpi}` locally (see README "Easy install").
+`.github/workflows/release.yml` does the same thing in CI: pushing a tag
+matching `v*` builds both artifacts and attaches them to a GitHub Release
+(tag name becomes the release version — bump `manifest.json`'s `version`
+to match before tagging). Still **unpacked/sideload-only** either way —
+this does not produce a Chrome-Web-Store-listed or Mozilla-signed build:
 
-- Chrome/Edge: zip the repo root, upload to the Chrome Web Store /
-  Microsoft Edge Add-ons developer dashboard.
-- Firefox: `web-ext sign` (needs a Mozilla add-on developer account) to get
-  a signed `.xpi`, or submit to addons.mozilla.org.
-- Add real icons (`icons/16.png`, `48.png`, `128.png`) and reference them
-  in `manifest.json`'s `icons` and `action.default_icon` — skipped here
-  since this was built for personal/sideloaded use.
+- Chrome/Edge: the release `.zip` still needs to be uploaded to the Chrome
+  Web Store / Microsoft Edge Add-ons developer dashboard by hand to be
+  store-listed (or just loaded unpacked/dragged in Developer mode, as now).
+- Firefox: the release `.xpi` is unsigned, so it only installs as a
+  *temporary* add-on (see README "Can this be a double-click installer?").
+  Permanent installs need `web-ext sign` with a Mozilla add-on developer
+  account — a manual, credentialed step that can't run in this repo's CI.

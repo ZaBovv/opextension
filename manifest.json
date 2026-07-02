@@ -14,10 +14,26 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "OpenProject Custom Page Report",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["*://*/*"],
-      "js": ["content/custom-page.js", "content/inject.js"],
+      "js": ["content/enabled-gate.js", "content/custom-page.js", "content/inject.js"],
       "css": ["content/custom-page.css"],
       "run_at": "document_idle",
       "all_frames": false
@@ -26,7 +42,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "report/report.html", "report/report.js", "report/report.css",
         "report/generate_report.py",
         "report/pyodide-worker.html", "report/pyodide-worker.js",
         "pyodide/*"

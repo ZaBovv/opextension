@@ -81,6 +81,21 @@ developer account and running `web-ext sign` (needs API credentials tied
 to that account) to get a real double-click-installable Firefox build —
 that's a one-time manual step outside what this repo can automate.
 
+## Releasing
+
+Bump `"version"` in `manifest.json`, commit, then push a matching tag
+(e.g. `v1.1.0` for `"version": "1.1.0"`):
+
+```sh
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+`.github/workflows/release.yml` builds the same `.zip`/`.xpi` pair as
+`package.sh` and attaches them to a new GitHub Release automatically — no
+local build step needed to ship a release. It fails on purpose if the tag
+and `manifest.json` version don't match.
+
 ## Updating
 
 Edit `content/inject.js` or `report/*`, then reload the extension:

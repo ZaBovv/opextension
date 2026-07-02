@@ -17,7 +17,7 @@ rm -rf "$DIST"
 mkdir -p "$DIST"
 
 zip -r -q "$DIST/$NAME.zip" \
-  manifest.json content report pyodide \
+  manifest.json content report pyodide icons popup \
   -x '*.DS_Store'
 
 cp "$DIST/$NAME.zip" "$DIST/$NAME.xpi"

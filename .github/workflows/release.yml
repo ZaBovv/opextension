@@ -1,0 +1,40 @@
+name: Release
+
+# Push a tag like "v1.2.3" to build the Chrome/Edge (.zip) and Firefox
+# (.xpi) packages and attach them to a GitHub Release. Uses the same
+# package.sh script as local "Easy install" builds, so CI output matches
+# what you'd get running it yourself.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check manifest.json version matches the tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          MANIFEST_VERSION="$(node -p "require('./manifest.json').version")"
+          if [ "$TAG_VERSION" != "$MANIFEST_VERSION" ]; then
+            echo "::error::Tag is v$TAG_VERSION but manifest.json version is $MANIFEST_VERSION - bump manifest.json and re-tag."
+            exit 1
+          fi
+
+      - name: Build extension packages
+        run: ./package.sh
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/op-my-page-extension.zip
+            dist/op-my-page-extension.xpi
+          generate_release_notes: true

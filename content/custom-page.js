@@ -397,5 +397,13 @@
       .catch(function () { subtitle.textContent = ""; });
   }
 
-  window.__opCustomPage = { render: render };
+  // enabled-gate.js (loaded first, see manifest.json) resolves this from
+  // chrome.storage.local. Redundant with inject.js's own check (which
+  // decides whether the clickable clone exists at all, so render() would
+  // never fire in practice) but cheap and keeps this file self-contained.
+  window.__opExtEnabledPromise.then(function (enabled) {
+    if (enabled) {
+      window.__opCustomPage = { render: render };
+    }
+  });
 })();
