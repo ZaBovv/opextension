@@ -38,6 +38,27 @@ OpenProject's. So:
 - Fetches use `credentials: "include"` (not `"same-origin"` — the request
   genuinely is cross-origin from the extension page's point of view).
 
+## Gotcha: Firefox silently upgrades http:// fetches to https://
+
+If your OpenProject instance is plain HTTP (no TLS — common for internal/LAN
+deployments), fetches from `report.js` will fail silently with Firefox's
+default extension-page CSP: the console shows
+`Content-Security-Policy: Upgrading insecure request '...' to use 'https'`,
+the request goes to a port that isn't listening, and the page just never
+loads the username or any data. This is **not** the browser's global
+HTTPS-Only Mode setting (`dom.security.https_only_mode`) — that can stay
+`false` and this still happens. It's Firefox's built-in default
+`content_security_policy` for extension pages, which apparently includes
+an upgrade-insecure-requests-equivalent behavior.
+
+Fixed by explicitly declaring `content_security_policy.extension_pages` in
+`manifest.json` (currently `"script-src 'self'; object-src 'self'"`) —
+providing any explicit policy overrides Firefox's default and removes the
+forced upgrade. If this regresses after a manifest change, that's the first
+thing to check. Do **not** "fix" this by telling the user to disable
+HTTPS-Only Mode or any other browser-wide security setting — that's the
+wrong layer; the fix belongs in the extension's own declared CSP.
+
 ## Why the cross-origin fetch isn't blocked by CORS
 
 This relies on a specific, well-documented browser extension behavior: a
