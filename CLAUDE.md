@@ -230,6 +230,11 @@ this does not produce a Chrome-Web-Store-listed or Mozilla-signed build:
   Permanent installs need `web-ext sign` with a Mozilla add-on developer
   account — a manual, credentialed step that can't run in this repo's CI.
 
+## Working branch
+
+- **Always work on the main branch, `main`** (owner's rule, 2026-12-26): commit and push there, no new branches
+  or pull requests unless the owner asks. Never force-push.
+
 ## GitHub Actions
 
 - **No workflow starts on a commit** (owner's rule, 2026-12-26): no `push` on branches, no `pull_request`. They
